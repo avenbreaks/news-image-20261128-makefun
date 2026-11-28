@@ -107,7 +107,7 @@ for r, col in [(46, (232, 116, 24)), (32, (250, 205, 60)),
                (18, (250, 240, 160))]:
     d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col)
 d.text((px0 + 12, py1 - 34), "10 DEAD  •  ~110 HURT",
-       font=font(SANS_B, 19), fill=(255, 255, 255))
+       font=font(SANS_B, 17), fill=(255, 255, 255))
 # lead text on the left
 lx = 78
 y = kicker(d, (lx, ly + 14), "Afghanistan  •  Disaster")
@@ -223,7 +223,7 @@ d.text((60, fy + 8),
        "THE WORLD TODAY  •  Seven stories that defined Saturday, 28 November 2026.",
        font=font(SANS, 14), fill=INK)
 d.text((60, fy + 30),
-       "ALSO: Spain votes in a snap election on Sunday  •  Airstrike on a Myanmar wedding kills about 20  •  Tribunal rejects Argentina's bid to halt Falklands drilling.",
+       "ALSO: Spain votes in a snap election on Sunday  •  Myanmar wedding strike kills about 20  •  Tribunal rejects Argentina's Falklands bid.",
        font=font(SANS, 13), fill=GREY)
 d.line([60, fy + 56, W - 60, fy + 56], fill=INK, width=1)
 d.text((60, fy + 64),
