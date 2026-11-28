@@ -1,234 +1,244 @@
 #!/usr/bin/env python3
-"""Draw the front page of 28 November 2026 as one 1024x1024 PNG.
+"""Front page for Saturday 28 November 2026, drawn with PIL.
 
-A newspaper front page: masthead, one lead story (a blast beside a school
-in Kunar, Afghanistan, kills 10 people, most of them students, and wounds
-about 110) and six more stories of the day -- Taiwan's local elections under
-Chinese military pressure, the record drone night over Ukraine and Russia,
-Saudi Arabia intercepting a Houthi missile aimed at Riyadh, an Israeli strike
-killing two MSF staff in Gaza, Labor losing Victoria after 12 years, and the
-Shakahola cult leader convicted over 123 deaths. Every illustration is drawn
-from scratch with PIL primitives.
+Seven stories on one page. The lead is the blast beside a school in
+Kunar, Afghanistan: 10 people dead, most of them pupils, about 110 hurt.
+Below it: Taiwan's local elections while Chinese jets circle, the record
+drone night over Ukraine and Russia, the missile stopped over Riyadh,
+two MSF staff killed in Gaza, Labor's defeat in Victoria, and the
+Shakahola cult verdict in Kenya. All pictures are PIL shapes, no photos.
 """
-import textwrap
 from PIL import Image, ImageDraw, ImageFont
 
-W = H = 1024
-PAPER = (246, 241, 231)
-INK = (18, 18, 18)
-RED = (158, 24, 24)
-BLUE = (24, 58, 110)
-GREY = (96, 96, 96)
-LINE = (18, 18, 18)
+PAGE = 1024
+MARGIN = 36
+EDGE = PAGE - MARGIN
+PAPER = (247, 243, 233)
+INK = (20, 20, 20)
+ACCENT = (165, 30, 30)
+NAVY = (26, 60, 110)
+MUTED = (105, 100, 90)
+GOLD = (232, 178, 44)
 
-SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
-SERIF_R = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
-SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONTS = {
+    "serif": "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+    "serif_r": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+    "sans": "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "sans_b": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+}
 
 
-def font(path, size):
-    return ImageFont.truetype(path, size)
+def T(kind, size):
+    return ImageFont.truetype(FONTS[kind], size)
 
 
-def wrap(draw, text, fnt, width):
-    """Greedy word wrap returning a list of lines that fit `width` px."""
-    lines = []
-    for para in text.split("\n"):
-        line = ""
-        for word in para.split():
-            trial = (line + " " + word).strip()
-            if draw.textlength(trial, font=fnt) <= width:
-                line = trial
+def fit_lines(drw, text, fnt, width):
+    """Split text into lines that fit width, keeping manual breaks."""
+    out = []
+    for chunk in text.split("\n"):
+        current = ""
+        for word in chunk.split():
+            trial = f"{current} {word}".strip()
+            if drw.textlength(trial, font=fnt) <= width or not current:
+                current = trial
             else:
-                if line:
-                    lines.append(line)
-                line = word
-        if line:
-            lines.append(line)
-    return lines
+                out.append(current)
+                current = word
+        if current:
+            out.append(current)
+    return out
 
 
-def para(draw, xy, text, fnt, width, fill=INK, spacing=4):
-    x, y = xy
-    for ln in wrap(draw, text, fnt, width):
-        draw.text((x, y), ln, font=fnt, fill=fill)
-        y += fnt.size + spacing
+def text_block(drw, x, y, text, fnt, width, lead=4, fill=INK):
+    for line in fit_lines(drw, text, fnt, width):
+        drw.text((x, y), line, font=fnt, fill=fill)
+        y += fnt.size + lead
     return y
 
 
-def kicker(draw, xy, text, color=RED):
-    f = font(SANS_B, 15)
-    draw.text(xy, text.upper(), font=f, fill=color)
-    return xy[1] + 20
+def rule(drw, y, x0=MARGIN, x1=EDGE, weight=2):
+    drw.line([(x0, y), (x1, y)], fill=INK, width=weight)
 
 
-img = Image.new("RGB", (W, H), PAPER)
-d = ImageDraw.Draw(img)
+canvas = Image.new("RGB", (PAGE, PAGE), PAPER)
+drw = ImageDraw.Draw(canvas)
 
-# ---- frame ---------------------------------------------------------------
-d.rectangle([14, 14, W - 15, H - 15], outline=INK, width=3)
-d.rectangle([22, 22, W - 23, H - 23], outline=INK, width=1)
+drw.rectangle([10, 10, PAGE - 11, PAGE - 11], outline=INK, width=3)
+drw.rectangle([18, 18, PAGE - 19, PAGE - 19], outline=INK, width=1)
 
-# ---- masthead ------------------------------------------------------------
-d.text((W // 2, 44), "THE WORLD TODAY", font=font(SERIF, 66),
-       fill=INK, anchor="mt")
-d.line([60, 128, W - 60, 128], fill=INK, width=3)
-d.line([60, 134, W - 60, 134], fill=INK, width=1)
-f_date = font(SANS_B, 19)
-d.text((60, 146), "SATURDAY, 28 NOVEMBER 2026", font=f_date, fill=INK)
-d.text((W - 60, 146), "ONE DAY  •  ONE PAGE", font=f_date,
-       fill=INK, anchor="rt")
-d.line([60, 178, W - 60, 178], fill=INK, width=1)
+# ---- masthead ----
+title = "THE WORLD TODAY"
+tf = T("serif", 62)
+drw.text(((PAGE - drw.textlength(title, font=tf)) / 2, 34), title,
+         font=tf, fill=INK)
+rule(drw, 118, MARGIN, EDGE, 3)
+rule(drw, 124, MARGIN, EDGE, 1)
+dateline = "SATURDAY  •  28 NOVEMBER 2026  •  ONE DAY, ONE PAGE"
+df = T("sans_b", 18)
+drw.text(((PAGE - drw.textlength(dateline, font=df)) / 2, 136), dateline,
+         font=df, fill=INK)
+rule(drw, 168, MARGIN, EDGE, 1)
 
-# ---- lead story: blast beside a school in Kunar --------------------------
-ly = 192
-d.rectangle([60, ly, W - 60, ly + 232], outline=INK, width=2)
-# illustration panel on the right: schoolhouse at dusk, blast behind it
-px0, py0, px1, py1 = W - 330, ly + 12, W - 72, ly + 220
-d.rectangle([px0, py0, px1, py1], fill=(52, 44, 62))
-d.rectangle([px0, py1 - 40, px1, py1], fill=(38, 32, 44))
-d.text((px0 + 12, py0 + 8), "ASADABAD, KUNAR", font=font(SANS_B, 15),
-       fill=(250, 205, 60))
-# schoolhouse: walls, roof, door, windows, flagpole
-sx0, sy1 = px0 + 34, py1 - 40
-d.rectangle([sx0, sy1 - 78, sx0 + 150, sy1], fill=(226, 214, 190))
-d.polygon([(sx0 - 8, sy1 - 78), (sx0 + 75, sy1 - 116),
-           (sx0 + 158, sy1 - 78)], fill=(158, 24, 24))
-d.rectangle([sx0 + 62, sy1 - 44, sx0 + 88, sy1], fill=(58, 40, 26))
-for wx in (sx0 + 14, sx0 + 116):
-    d.rectangle([wx, sy1 - 62, wx + 22, sy1 - 34], fill=(250, 205, 60))
-d.line([sx0 + 150, sy1 - 116, sx0 + 150, sy1 - 150], fill=INK, width=3)
-d.polygon([(sx0 + 150, sy1 - 150), (sx0 + 178, sy1 - 141),
-           (sx0 + 150, sy1 - 132)], fill=(158, 24, 24))
-# blast burst rising behind the roofline
-cx, cy = px0 + 196, py1 - 118
-for r, col in [(46, (232, 116, 24)), (32, (250, 205, 60)),
-               (18, (250, 240, 160))]:
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col)
-d.text((px0 + 12, py1 - 34), "10 DEAD  •  ~110 HURT",
-       font=font(SANS_B, 17), fill=(255, 255, 255))
-# lead text on the left
-lx = 78
-y = kicker(d, (lx, ly + 14), "Afghanistan  •  Disaster")
-y = para(d, (lx, y + 2), "Blast beside Afghan\nschool kills 10,\nmost of them pupils",
-         font(SERIF, 40), 590, spacing=2)
-para(d, (lx, y + 8),
-     "An explosion at a depot storing mining explosives beside a middle\nschool in Asadabad, Kunar, kills 10 people and wounds about 110.\nOfficials blame negligence at the depot; the toll may rise.",
-     font(SANS, 15), 590, spacing=3)
+# ---- lead story ----
+y = 182
+kick = T("sans_b", 16)
+drw.text((MARGIN, y), "KUNAR, AFGHANISTAN — DISASTER", font=kick, fill=ACCENT)
+y += 26
+y = text_block(drw, MARGIN, y,
+               "Blast beside a school kills 10 pupils in Afghanistan",
+               T("serif", 42), EDGE - MARGIN, lead=2)
+y += 6
+y = text_block(
+    drw, MARGIN, y,
+    "An explosion at a depot of mining explosives next to a middle school in "
+    "Asadabad kills 10 people — most of them students — and wounds about 110. "
+    "Officials blame negligence at the depot, and warn the toll may still rise.",
+    T("sans", 16), EDGE - MARGIN, lead=3, fill=(52, 50, 46))
+y += 12
+# wide art band: dusk ridge, schoolhouse, smoke
+ax0, ay0, ax1, ay1 = MARGIN, y, EDGE, y + 118
+drw.rectangle([ax0, ay0, ax1, ay1], fill=(44, 40, 58))
+drw.ellipse([ax1 - 132, ay0 + 18, ax1 - 76, ay0 + 74], fill=(232, 148, 64))
+drw.polygon([(ax0, ay1), (ax0 + 220, ay0 + 84), (ax0 + 430, ay1)],
+            fill=(30, 32, 50))
+drw.polygon([(ax0 + 330, ay1), (ax0 + 560, ay0 + 66), (ax0 + 780, ay1)],
+            fill=(24, 26, 44))
+# schoolhouse, left of centre
+sx, sy = ax0 + 110, ay1
+drw.rectangle([sx, sy - 66, sx + 168, sy], fill=(222, 208, 182))
+drw.polygon([(sx - 12, sy - 66), (sx + 84, sy - 100), (sx + 180, sy - 66)],
+            fill=ACCENT)
+drw.rectangle([sx + 70, sy - 36, sx + 98, sy], fill=(60, 44, 34))
+for wx in (sx + 20, sx + 124):
+    drw.rectangle([wx, sy - 52, wx + 26, sy - 30], fill=GOLD)
+drw.line([sx + 84, sy - 100, sx + 84, sy - 126], fill=PAPER, width=3)
+drw.polygon([(sx + 84, sy - 126), (sx + 116, sy - 118), (sx + 84, sy - 110)],
+            fill=ACCENT)
+# smoke column, right of the schoolhouse
+for cx, cy, r in [(ax0 + 420, ay0 + 96, 20), (ax0 + 444, ay0 + 78, 24),
+                  (ax0 + 472, ay0 + 58, 28), (ax0 + 502, ay0 + 38, 22)]:
+    drw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(170, 162, 150))
+drw.text((ax0 + 14, ay1 - 28), "ASADABAD, KUNAR  —  10 DEAD, ~110 HURT",
+         font=T("sans_b", 16), fill=(250, 248, 242))
+y = ay1 + 14
+rule(drw, y)
+y += 14
 
-# ---- six stories, 2 columns x 3 rows ------------------------------------
-stories = [
-    ("Taiwan", "Taiwan votes as\nChina circles",
-     "The Kuomintang holds Taipei\nand New Taipei in local polls\nas 33 Chinese warplanes and\neight warships circle the island.",
-     "ballot"),
-    ("Ukraine", "Record drone night\nover Russia, Ukraine",
-     "Moscow claims 1,246 Ukrainian\ndrones downed overnight. Kyiv\nproposes a Black Sea ceasefire\nto let food exports flow.",
+# ---- six more stories: 3 columns x 2 rows ----
+CARDS = [
+    ("TAIWAN", "Taiwan votes as China circles the island",
+     "The Kuomintang holds Taipei and New Taipei in local elections. "
+     "Beijing sends 33 warplanes and eight warships around Taiwan.",
+     "vote"),
+    ("UKRAINE", "A record drone night, and a ceasefire offer",
+     "Russia says it downed 1,246 Ukrainian drones overnight — a record "
+     "claim. Kyiv offers a Black Sea ceasefire so food exports can flow.",
      "drone"),
-    ("Gulf", "Saudi Arabia stops\nmissile aimed at Riyadh",
-     "Saudi defences intercept a\nHouthi cruise missile bound\nfor Riyadh -- the third weapon\ntype fired in 72 hours.",
+    ("THE GULF", "Missile aimed at Riyadh is shot down",
+     "Saudi defences destroy a Houthi cruise missile bound for Riyadh, "
+     "the third weapon type fired at the kingdom in 72 hours.",
      "shield"),
-    ("Gaza", "Israeli strike kills\ntwo MSF staff in Gaza",
-     "Two staff of Medecins Sans\nFrontieres die outside a clinic\nin Gaza City. MSF's toll in\nGaza reaches 17.",
+    ("GAZA", "Strike kills two MSF staff in Gaza City",
+     "Two staff of Médecins Sans Frontières die outside a clinic. "
+     "Seventeen of the charity's staff have now been killed in Gaza.",
      "cross"),
-    ("Australia", "Labor loses Victoria\nafter 12 years",
-     "Australia's conservatives win\na landslide in Victoria's state\nelection. Jess Wilson is set\nto become premier.",
-     "parliament"),
-    ("Kenya", "Cult leader guilty\nover 123 deaths",
-     "A Mombasa court convicts Paul\nMackenzie of the manslaughter\nof 123 followers he told to\nfast to death in Shakahola.",
-     "gavel"),
+    ("AUSTRALIA", "Victoria turns after 12 years of Labor",
+     "The Liberal-National coalition wins a landslide in Victoria's "
+     "state election. Jess Wilson is set to become premier.", "dome"),
+    ("KENYA", "Cult leader guilty over 123 deaths",
+     "Paul Mackenzie is convicted of the manslaughter of 123 followers "
+     "he told to fast to death in the Shakahola forest.", "gavel"),
 ]
 
-gx, gy = 60, 440
-cw, chh = 442, 165
-gap = 20
+CW = (EDGE - MARGIN - 2 * 22) // 3
+CH = 190
 
 
-def draw_icon(box, kind):
+def pict(box, kind):
     x0, y0, x1, y1 = box
-    d.rectangle(box, outline=INK, width=1)
-    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
-    if kind == "ballot":
-        d.rectangle([x0, y0, x1, y1], fill=(232, 238, 244))
-        d.rectangle([x0 + 52, y0 + 34, x0 + 128, y1 - 16], fill=(24, 58, 110))
-        d.rectangle([x0 + 52, y0 + 34, x0 + 128, y0 + 52], fill=(158, 24, 24))
-        d.rectangle([x0 + 68, y0 + 62, x0 + 112, y0 + 72], fill=(255, 255, 255))
-        d.text((x0 + 16, y0 + 8), "TAIPEI", font=font(SANS_B, 15), fill=INK)
-        d.line([(x0 + 132, y0 + 60), (x0 + 146, y0 + 76), (x0 + 168, y0 + 44)],
-               fill=RED, width=5)
+    drw.rectangle(box, outline=INK, width=1)
+    cx = (x0 + x1) // 2
+    cy = (y0 + y1) // 2
+    if kind == "vote":
+        drw.rectangle([x0, y0, x1, y1], fill=(228, 234, 242))
+        drw.rectangle([x0 + 58, y0 + 30, x0 + 136, y1 - 12], fill=NAVY)
+        drw.rectangle([x0 + 58, y0 + 30, x0 + 136, y0 + 46], fill=ACCENT)
+        drw.rectangle([x0 + 72, y0 + 56, x0 + 122, y0 + 66],
+                      fill=(255, 255, 255))
+        drw.line([(x0 + 140, y0 + 56), (x0 + 154, y0 + 72),
+                  (x0 + 176, y0 + 40)], fill=ACCENT, width=5)
     elif kind == "drone":
-        d.rectangle([x0, y0, x1, y1], fill=(16, 22, 40))
-        for sx, sy in [(x0 + 24, y0 + 20), (x1 - 30, y0 + 34), (x0 + 44, y1 - 24),
-                       (x1 - 18, y1 - 30)]:
-            d.ellipse([sx - 2, sy - 2, sx + 2, sy + 2], fill=(255, 255, 255))
-        d.ellipse([cx - 26, cy - 10, cx + 26, cy + 10], fill=(120, 120, 120))
-        for dx, dy in [(-30, -14), (30, -14), (-30, 14), (30, 14)]:
-            d.line([(cx + dx * 0.6, cy + dy * 0.6), (cx + dx, cy + dy)],
-                   fill=(200, 200, 200), width=3)
-            d.ellipse([cx + dx - 9, cy + dy - 3, cx + dx + 9, cy + dy + 3],
-                      outline=(255, 255, 255), width=2)
-        d.text((x0 + 10, y0 + 6), "1,246", font=font(SANS_B, 17),
-               fill=(250, 205, 60))
+        drw.rectangle([x0, y0, x1, y1], fill=(16, 22, 40))
+        for sx, sy in [(x0 + 22, y0 + 16), (x1 - 26, y0 + 30),
+                       (x0 + 40, y1 - 20), (x1 - 16, y1 - 26)]:
+            drw.ellipse([sx - 2, sy - 2, sx + 2, sy + 2], fill=(255, 255, 255))
+        drw.ellipse([cx - 24, cy - 9, cx + 24, cy + 9], fill=(130, 130, 130))
+        for dx, dy in [(-28, -12), (28, -12), (-28, 12), (28, 12)]:
+            drw.line([(cx + dx, cy + dy), (cx + dx * 0.6, cy + dy * 0.6)],
+                     fill=(210, 210, 210), width=3)
+            drw.ellipse([cx + dx - 8, cy + dy - 2, cx + dx + 8, cy + dy + 2],
+                        outline=(255, 255, 255), width=2)
     elif kind == "shield":
-        d.rectangle([x0, y0, x1, y1], fill=(24, 58, 110))
-        d.polygon([(cx, y0 + 14), (cx + 44, y0 + 30), (cx + 44, cy + 6),
-                   (cx, y1 - 14), (cx - 44, cy + 6), (cx - 44, y0 + 30)],
-                  fill=(240, 240, 240))
-        d.line([(cx - 20, cy), (cx - 6, cy + 14), (cx + 22, cy - 16)],
-               fill=RED, width=5)
-        d.line([(x0 + 14, y0 + 14), (x0 + 40, y0 + 30)], fill=(250, 205, 60),
-               width=3)
+        drw.rectangle([x0, y0, x1, y1], fill=NAVY)
+        drw.polygon([(cx, y0 + 10), (cx + 40, y0 + 24), (cx + 40, cy + 4),
+                     (cx, y1 - 10), (cx - 40, cy + 4), (cx - 40, y0 + 24)],
+                    fill=(244, 244, 244))
+        drw.line([(cx - 18, cy), (cx - 5, cy + 12), (cx + 20, cy - 14)],
+                 fill=ACCENT, width=5)
     elif kind == "cross":
-        d.rectangle([x0, y0, x1, y1], fill=(226, 214, 190))
-        d.rectangle([cx - 12, y0 + 16, cx + 12, y1 - 16], fill=(255, 255, 255))
-        d.rectangle([x0 + 22, cy - 12, x1 - 22, cy + 12], fill=(255, 255, 255))
-        d.rectangle([cx - 12, y0 + 16, cx + 12, y1 - 16], outline=RED, width=2)
-        d.rectangle([x0 + 22, cy - 12, x1 - 22, cy + 12], outline=RED, width=2)
-        d.rectangle([cx - 4, y0 + 24, cx + 4, y1 - 24], fill=RED)
-        d.rectangle([x0 + 30, cy - 4, x1 - 30, cy + 4], fill=RED)
-    elif kind == "parliament":
-        d.rectangle([x0, y0, x1, y1], fill=(232, 238, 244))
-        d.polygon([(x0 + 20, y0 + 34), (cx, y0 + 12), (x1 - 20, y0 + 34)],
-                  fill=(158, 24, 24))
-        for px in (x0 + 26, x0 + 62, x0 + 98, x0 + 134):
-            d.rectangle([px, y0 + 40, px + 12, y1 - 22], fill=(24, 58, 110))
-        d.rectangle([x0 + 16, y1 - 22, x1 - 16, y1 - 12], fill=(24, 58, 110))
-        d.text((x0 + 12, y0 + 6), "MELBOURNE", font=font(SANS_B, 13), fill=INK)
+        drw.rectangle([x0, y0, x1, y1], fill=(228, 216, 192))
+        drw.rectangle([cx - 11, y0 + 12, cx + 11, y1 - 12],
+                      fill=(255, 255, 255))
+        drw.rectangle([x0 + 20, cy - 11, x1 - 20, cy + 11],
+                      fill=(255, 255, 255))
+        drw.rectangle([cx - 4, y0 + 20, cx + 4, y1 - 20], fill=ACCENT)
+        drw.rectangle([x0 + 28, cy - 4, x1 - 28, cy + 4], fill=ACCENT)
+    elif kind == "dome":
+        drw.rectangle([x0, y0, x1, y1], fill=(228, 234, 242))
+        drw.pieslice([cx - 34, y0 + 12, cx + 34, y0 + 52], 180, 360,
+                     fill=ACCENT)
+        drw.rectangle([x0 + 30, y0 + 48, x1 - 30, y0 + 56], fill=NAVY)
+        for px in (x0 + 34, x0 + 68, x0 + 102, x0 + 136):
+            drw.rectangle([px, y0 + 56, px + 12, y1 - 18], fill=NAVY)
+        drw.rectangle([x0 + 24, y1 - 18, x1 - 24, y1 - 10], fill=NAVY)
     elif kind == "gavel":
-        d.rectangle([x0, y0, x1, y1], fill=(58, 40, 26))
-        d.rectangle([x0 + 30, cy - 14, x0 + 110, cy + 2], fill=(196, 148, 96))
-        d.rectangle([x0 + 96, cy - 26, x0 + 112, cy + 14], fill=(150, 108, 66))
-        d.line([(x0 + 116, cy + 8), (x0 + 150, cy - 18)], fill=(196, 148, 96),
-               width=8)
-        d.rectangle([x0 + 40, y1 - 22, x0 + 140, y1 - 12], fill=(120, 120, 120))
-        d.text((x0 + 12, y0 + 8), "123", font=font(SANS_B, 20),
-               fill=(250, 205, 60))
+        drw.rectangle([x0, y0, x1, y1], fill=(60, 42, 28))
+        drw.rectangle([x0 + 34, cy - 12, x0 + 112, cy + 4], fill=(198, 150, 98))
+        drw.rectangle([x0 + 98, cy - 24, x0 + 114, cy + 16],
+                      fill=(152, 110, 68))
+        drw.line([(x0 + 118, cy + 10), (x0 + 152, cy - 16)],
+                 fill=(198, 150, 98), width=8)
+        drw.rectangle([x0 + 44, y1 - 20, x0 + 142, y1 - 10],
+                      fill=(122, 122, 122))
+        drw.text((x0 + 12, y0 + 6), "123", font=T("sans_b", 20), fill=GOLD)
 
 
-for i, (kick, head, body, kind) in enumerate(stories):
-    col, row = i % 2, i // 2
-    x = gx + col * (cw + gap)
-    y = gy + row * (chh + 12)
-    d.rectangle([x, y, x + cw, y + chh], outline=INK, width=1)
-    draw_icon((x + 10, y + 10, x + 188, y + 98), kind)
-    tx = x + 200
-    yy = kicker(d, (tx, y + 12), kick)
-    yy = para(d, (tx, yy + 1), head, font(SERIF, 21), cw - 212, spacing=1)
-    para(d, (tx, yy + 4), body, font(SANS, 13), cw - 212, spacing=2)
+for i, (kick, head, body, kind) in enumerate(CARDS):
+    col, row = i % 3, i // 3
+    x = MARGIN + col * (CW + 22)
+    yy = y + row * (CH + 14)
+    pict((x, yy, x + CW, yy + 78), kind)
+    ty = yy + 84
+    drw.text((x, ty), kick, font=T("sans_b", 14), fill=ACCENT)
+    ty += 20
+    ty = text_block(drw, x, ty, head, T("serif", 19), CW, lead=1)
+    text_block(drw, x, ty + 3, body, T("sans", 13), CW, lead=2,
+               fill=(52, 50, 46))
 
-# ---- footer --------------------------------------------------------------
-fy = gy + 3 * chh + 2 * 12 + 10
-d.line([60, fy, W - 60, fy], fill=INK, width=2)
-d.text((60, fy + 8),
-       "THE WORLD TODAY  •  Seven stories that defined Saturday, 28 November 2026.",
-       font=font(SANS, 14), fill=INK)
-d.text((60, fy + 30),
-       "ALSO: Spain votes in a snap election on Sunday  •  Myanmar wedding strike kills about 20  •  Tribunal rejects Argentina's Falklands bid.",
-       font=font(SANS, 13), fill=GREY)
-d.line([60, fy + 56, W - 60, fy + 56], fill=INK, width=1)
-d.text((60, fy + 64),
-       "MARKETS:  S&P 500 7,297  +1.6%   •   FTSE 100 10,699  +0.8%   •   Brent crude $90.84   •   Gold $3,668",
-       font=font(SANS_B, 15), fill=INK)
+y = y + 2 * CH + 14 + 8
+rule(drw, y)
+y += 10
+drw.text((MARGIN, y),
+         "THE WORLD TODAY  •  Seven stories that defined Saturday, 28 November 2026.",
+         font=T("sans", 14), fill=INK)
+y += 22
+drw.text((MARGIN, y),
+         "ALSO: Spain votes in a snap election on Sunday  •  Myanmar wedding strike kills about 20  •  Tribunal rejects Argentina's Falklands bid.",
+         font=T("sans", 13), fill=MUTED)
+rule(drw, y + 26, MARGIN, EDGE, 1)
+drw.text((MARGIN, y + 34),
+         "MARKETS:  S&P 500 7,297  +1.6%   •   FTSE 100 10,699  +0.8%   •   Brent crude $90.84   •   Gold $3,668",
+         font=T("sans_b", 15), fill=INK)
 
-img.save("entry.png", optimize=True)
-print("saved entry.png", img.size)
+canvas.save("entry.png", optimize=True)
+print("saved entry.png", canvas.size)
